@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サッカー作戦板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; user-select: none; }
+
+  #app { display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 8px; gap: 6px; }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex; flex-direction: column; gap: 6px;
+    background: #0f172a; padding: 10px 14px; border-radius: 12px;
+    width: 100%; max-width: 900px; border: 1px solid #1e293b;
+  }
+  .tb-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  .tb-group { display: flex; flex-direction: column; gap: 4px; }
+  .tb-label { font-size: 9px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.6px; padding-left: 2px; }
+  .tb-btns { display: flex; gap: 3px; }
+  .tb-sep { width: 1px; align-self: stretch; background: #1e293b; margin: 0 2px; }
+
+  button {
+    cursor: pointer; border: 1px solid #2d3748; border-radius: 6px;
+    padding: 6px 11px; font-size: 12px; font-weight: 600;
+    background: #1e293b; color: #94a3b8;
+    transition: background .12s, color .12s, border-color .12s;
+    white-space: nowrap;
+  }
+  button:hover { background: #263348; color: #cbd5e1; border-color: #3d5068; }
+  button:active { transform: scale(.97); }
+  button.active { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+  .btn-danger { color: #f87171; border-color: #3f1a1a; }
+  .btn-danger:hover { background: #3f1a1a; color: #fca5a5; border-color: #7f1d1d; }
+  button:disabled { opacity: 0.3; cursor: not-allowed; pointer-events: none; }
+
+  /* Field container */
+  #field-container { position: relative; width: 100%; max-width: 900px; }
+
+  #field-wrap { position: relative; width: 100%; }
+  #field-svg { width: 100%; display: block; border-radius: 8px; }
+  #draw-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 8px; pointer-events: none; }
+  #draw-canvas.drawing-active { pointer-events: all; }
+
+  /* Player tokens */
+  .player-token { position: absolute; transform: translate(-50%, -50%); cursor: grab; z-index: 10; }
+  .player-token:active { cursor: grabbing; z-index: 20; }
+  .player-token circle { stroke-width: 2; }
+  .player-token.selected circle { stroke: #ff0 !important; stroke-width: 3; }
+  .player-token svg { overflow: visible; }
+
+  /* Bench area */
+  #bench-area { width: 100%; max-width: 900px; background: #16213e; border-radius: 10px; padding: 10px 14px; display: none; }
+  #bench-area.visible { display: block; }
+  #bench-area h3 { font-size: 13px; color: #fc8; margin-bottom: 8px; }
+  #bench-slots { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* Formation save/load panel */
+  #formation-panel { width: 100%; max-width: 900px; background: #16213e; border-radius: 10px; padding: 10px 14px; display: none; }
+  #formation-panel.visible { display: block; }
+  #formation-panel h3 { font-size: 13px; color: #8cf; margin-bottom: 8px; }
+  #formation-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+  .formation-entry { display: flex; align-items: center; gap: 8px; background: #1e2a3e; padding: 6px 10px; border-radius: 6px; }
+  .formation-entry span { flex: 1; font-size: 13px; }
+  .formation-entry button { font-size: 11px; padding: 3px 8px; }
+  .btn-load-f { background: #2a4a6a; color: #acf; }
+  .btn-del-f { background: #4a2a2a; color: #faa; }
+
+  /* Name edit popup */
+  #name-popup { position: fixed; background: #1e2a3e; border: 1px solid #4a6a9a; border-radius: 8px; padding: 12px; display: none; z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  #name-popup.visible { display: block; }
+  #name-popup h4 { font-size: 13px; margin-bottom: 8px; color: #8cf; }
+  #name-popup label { font-size: 12px; color: #aaa; display: block; margin-bottom: 2px; }
+  #name-popup input { background: #2a3a4a; border: 1px solid #4a6a8a; color: #eee; padding: 4px 8px; border-radius: 4px; width: 120px; font-size: 13px; margin-bottom: 8px; display: block; }
+  #name-popup .popup-btns { display: flex; gap: 6px; }
+  #name-popup .popup-btns button { font-size: 12px; padding: 4px 10px; }
+  .btn-ok { background: #4a90d9; color: #fff; }
+  .btn-cancel { background: #333; color: #aaa; }
+
+  /* Formation save popup */
+  #save-popup { position: fixed; background: #1e2a3e; border: 1px solid #4a6a9a; border-radius: 8px; padding: 12px; display: none; z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,.5); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+  #save-popup.visible { display: block; }
+  #save-popup h4 { font-size: 13px; margin-bottom: 8px; color: #8cf; }
+  #save-popup input { background: #2a3a4a; border: 1px solid #4a6a8a; color: #eee; padding: 4px 8px; border-radius: 4px; width: 200px; font-size: 13px; margin-bottom: 8px; display: block; }
+  #save-popup .popup-btns { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <!-- Row 1: 描画ツール + フォーメーション -->
+    <div class="tb-row">
+      <div class="tb-group">
+        <span class="tb-label">描画ツール</span>
+        <div class="tb-btns">
+          <button id="tool-select" class="active">選択</button>
+          <button id="tool-arrow">矢印</button>
+          <button id="tool-free">フリー</button>
+          <button id="tool-erase">消去</button>
+        </div>
+      </div>
+      <div class="tb-sep"></div>
+      <div class="tb-group">
+        <span class="tb-label">フォーメーション</span>
+        <div class="tb-btns">
+          <button onclick="applyFormation('4-4-2')">4-4-2</button>
+          <button onclick="applyFormation('4-3-3')">4-3-3</button>
+          <button onclick="applyFormation('3-5-2')">3-5-2</button>
+          <button onclick="applyFormation('4-2-3-1')">4-2-3-1</button>
+          <button onclick="applyFormation('3-4-3')">3-4-3</button>
+        </div>
+      </div>
+    </div>
+    <!-- Row 2: 表示設定 + 操作 -->
+    <div class="tb-row">
+      <div class="tb-group">
+        <span class="tb-label">表示</span>
+        <div class="tb-btns">
+          <button id="btn-color-toggle" onclick="toggleFieldColor()">緑/白</button>
+          <button id="btn-away-toggle" onclick="toggleAwayTeam()">敵を隠す</button>
+          <button id="btn-bench" onclick="toggleBench()">ベンチ</button>
+        </div>
+      </div>
+      <div class="tb-sep"></div>
+      <div class="tb-group">
+        <span class="tb-label">元に戻す</span>
+        <div class="tb-btns">
+          <button id="btn-undo" onclick="undoLast()" disabled>1手戻す</button>
+          <button id="btn-undo-all" onclick="undoAll()" disabled>最初に戻す</button>
+        </div>
+      </div>
+      <div class="tb-sep"></div>
+      <div class="tb-group">
+        <span class="tb-label">操作</span>
+        <div class="tb-btns">
+          <button onclick="showSavePopup()">保存</button>
+          <button id="btn-formations" onclick="toggleFormationPanel()">一覧</button>
+          <button onclick="exportPNG()">PNG出力</button>
+          <button class="btn-danger" onclick="clearAll()">全消去</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Field -->
+  <div id="field-container">
+    <div id="field-wrap">
+      <svg id="field-svg" viewBox="0 0 680 480" xmlns="http://www.w3.org/2000/svg">
+        <!-- Field will be rendered by JS -->
+      </svg>
+      <canvas id="draw-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Bench area -->
+  <div id="bench-area">
+    <h3>ベンチ（控え選手）</h3>
+    <div id="bench-slots"></div>
+  </div>
+
+  <!-- Formation panel -->
+  <div id="formation-panel">
+    <h3>保存済みフォーメーション</h3>
+    <div id="formation-list"></div>
+  </div>
+
+</div>
+
+<!-- Name edit popup -->
+<div id="name-popup">
+  <h4>選手情報編集</h4>
+  <label>番号</label>
+  <input type="number" id="popup-number" min="1" max="99">
+  <label>名前</label>
+  <input type="text" id="popup-name" placeholder="例: 田中">
+  <div class="popup-btns">
+    <button class="btn-ok" onclick="applyNameEdit()">OK</button>
+    <button class="btn-cancel" onclick="closeNamePopup()">キャンセル</button>
+  </div>
+</div>
+
+<!-- Save formation popup -->
+<div id="save-popup">
+  <h4>フォーメーションを保存</h4>
+  <input type="text" id="save-name-input" placeholder="名前を入力（例: 攻撃パターンA）">
+  <div class="popup-btns">
+    <button class="btn-ok" onclick="saveFormation()">保存</button>
+    <button class="btn-cancel" onclick="closeSavePopup()">キャンセル</button>
+  </div>
+</div>
+
+<script>
+// ==================== STATE ====================
+let fieldGreen = false;
+let currentTool = 'select';
+let players = []; // {id, x, y (0-1 normalized), num, name, team, isBench}
+let drawings = []; // {type:'arrow'|'free', points:[{x,y}], color}
+let selectedPlayer = null;
+let editingPlayerId = null;
+let benchVisible = false;
+let formationPanelVisible = false;
+let showAwayTeam = true;
+let positionHistory = [];
+
+// Drawing state
+let isDrawing = false;
+let currentPath = null;
+let arrowStart = null;
+
+// Drag state
+let draggingPlayer = null;
+let dragOffX = 0, dragOffY = 0;
+
+// ==================== ORIENTATION ====================
+function isPortraitMode() {
+  return window.innerWidth < 640;
+}
+
+function getSVGDims() {
+  return isPortraitMode() ? { W: 480, H: 680 } : { W: 680, H: 480 };
+}
+
+// Landscape player coords (0-1) → canvas pixel coords
+function playerToScreen(p, cw, ch) {
+  if (isPortraitMode()) {
+    return { x: p.y * cw, y: (1 - p.x) * ch };
+  }
+  return { x: p.x * cw, y: p.y * ch };
+}
+
+// Canvas pixel coords → landscape player coords (0-1)
+function screenToPlayer(sx, sy, cw, ch) {
+  if (isPortraitMode()) {
+    return { x: 1 - sy / ch, y: sx / cw };
+  }
+  return { x: sx / cw, y: sy / ch };
+}
+
+// ==================== FIELD SVG ====================
+function renderField() {
+  const svg = document.getElementById('field-svg');
+  const portrait = isPortraitMode();
+  const { W: SW, H: SH } = getSVGDims();
+  svg.setAttribute('viewBox', `0 0 ${SW} ${SH}`);
+
+  const bg = fieldGreen ? '#2d7a1f' : '#ffffff';
+  const line = fieldGreen ? '#ffffff' : '#000000';
+  const stripe = fieldGreen ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  const lw = 2, pad = 30;
+  const fw = SW - pad*2, fh = SH - pad*2;
+  const cx = pad + fw/2, cy = pad + fh/2;
+
+  let html = `<rect width="${SW}" height="${SH}" fill="${bg}" rx="8"/>`;
+
+  // Stripes
+  if (portrait) {
+    for (let i = 0; i < 8; i++) {
+      const y = i * (SH / 8);
+      html += `<rect x="0" y="${y}" width="${SW}" height="${SH/8}" fill="${i%2===0 ? stripe : 'none'}"/>`;
+    }
+  } else {
+    for (let i = 0; i < 8; i++) {
+      const x = i * (SW / 8);
+      html += `<rect x="${x}" y="0" width="${SW/8}" height="${SH}" fill="${i%2===0 ? stripe : 'none'}"/>`;
+    }
+  }
+
+  // Outer boundary
+  html += `<rect x="${pad}" y="${pad}" width="${fw}" height="${fh}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+
+  // Center line
+  if (portrait) {
+    html += `<line x1="${pad}" y1="${cy}" x2="${pad+fw}" y2="${cy}" stroke="${line}" stroke-width="${lw}"/>`;
+  } else {
+    html += `<line x1="${cx}" y1="${pad}" x2="${cx}" y2="${pad+fh}" stroke="${line}" stroke-width="${lw}"/>`;
+  }
+
+  // Center circle & spot
+  html += `<circle cx="${cx}" cy="${cy}" r="60" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="3" fill="${line}"/>`;
+
+  if (portrait) {
+    const paW = 220, paH = 110, gaW = 100, gaH = 40, goalW = 80, goalH = 8;
+    const arcDx = 49; // sqrt(60^2 - 35^2)
+
+    // Top penalty area
+    html += `<rect x="${cx-paW/2}" y="${pad}" width="${paW}" height="${paH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${cx-gaW/2}" y="${pad}" width="${gaW}" height="${gaH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${cx-goalW/2}" y="${pad-goalH}" width="${goalW}" height="${goalH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<circle cx="${cx}" cy="${pad+75}" r="3" fill="${line}"/>`;
+    html += `<path d="M ${cx-arcDx} ${pad+paH} A 60 60 0 0 0 ${cx+arcDx} ${pad+paH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+
+    // Bottom penalty area
+    html += `<rect x="${cx-paW/2}" y="${pad+fh-paH}" width="${paW}" height="${paH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${cx-gaW/2}" y="${pad+fh-gaH}" width="${gaW}" height="${gaH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${cx-goalW/2}" y="${pad+fh}" width="${goalW}" height="${goalH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<circle cx="${cx}" cy="${pad+fh-75}" r="3" fill="${line}"/>`;
+    html += `<path d="M ${cx-arcDx} ${pad+fh-paH} A 60 60 0 0 1 ${cx+arcDx} ${pad+fh-paH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+
+  } else {
+    const paW = 110, paH = 220, gaW = 40, gaH = 100, goalW = 8, goalH = 80;
+
+    // Left penalty area
+    html += `<rect x="${pad}" y="${cy-paH/2}" width="${paW}" height="${paH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${pad}" y="${cy-gaH/2}" width="${gaW}" height="${gaH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${pad-goalW}" y="${cy-goalH/2}" width="${goalW}" height="${goalH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<circle cx="${pad+75}" cy="${cy}" r="3" fill="${line}"/>`;
+    html += `<path d="M ${pad+paW} ${cy-55} A 60 60 0 0 0 ${pad+paW} ${cy+55}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+
+    // Right penalty area
+    html += `<rect x="${pad+fw-paW}" y="${cy-paH/2}" width="${paW}" height="${paH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${pad+fw-gaW}" y="${cy-gaH/2}" width="${gaW}" height="${gaH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<rect x="${pad+fw}" y="${cy-goalH/2}" width="${goalW}" height="${goalH}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+    html += `<circle cx="${pad+fw-75}" cy="${cy}" r="3" fill="${line}"/>`;
+    html += `<path d="M ${pad+fw-paW} ${cy-55} A 60 60 0 0 1 ${pad+fw-paW} ${cy+55}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+  }
+
+  // Corner arcs
+  const corners = [[pad,pad],[pad+fw,pad],[pad,pad+fh],[pad+fw,pad+fh]];
+  const sweeps = [['0','1'],['1','1'],['0','0'],['1','0']];
+  corners.forEach(([x,y], i) => {
+    const [sx,sy] = sweeps[i];
+    const r2 = 12;
+    const dx = sx==='1'?-r2:r2, dy = sy==='1'?-r2:r2;
+    html += `<path d="M ${x+dx} ${y} A ${r2} ${r2} 0 0 ${sx} ${x} ${y+dy}" fill="none" stroke="${line}" stroke-width="${lw}"/>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+// ==================== CANVAS ====================
+function initCanvas() {
+  const wrap = document.getElementById('field-wrap');
+  const canvas = document.getElementById('draw-canvas');
+  const rect = wrap.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+}
+
+// Drawing points are stored as normalized (0-1) coords
+function redrawCanvas() {
+  const canvas = document.getElementById('draw-canvas');
+  const ctx = canvas.getContext('2d');
+  const cw = canvas.width, ch = canvas.height;
+  ctx.clearRect(0, 0, cw, ch);
+
+  const drawPath = (d) => {
+    if (d.type === 'free') {
+      if (d.points.length < 2) return;
+      ctx.beginPath();
+      ctx.strokeStyle = d.color || '#ff4444';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.moveTo(d.points[0].x * cw, d.points[0].y * ch);
+      d.points.forEach(p => ctx.lineTo(p.x * cw, p.y * ch));
+      ctx.stroke();
+    } else if (d.type === 'arrow') {
+      drawArrow(ctx, d.points[0].x*cw, d.points[0].y*ch, d.points[1].x*cw, d.points[1].y*ch, d.color || '#ff4444');
+    }
+  };
+
+  drawings.forEach(drawPath);
+  if (currentPath) drawPath(currentPath);
+}
+
+function drawArrow(ctx, x1, y1, x2, y2, color) {
+  const headLen = 14, headAngle = Math.PI / 6;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.fillStyle = color;
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - headLen * Math.cos(angle - headAngle), y2 - headLen * Math.sin(angle - headAngle));
+  ctx.lineTo(x2 - headLen * Math.cos(angle + headAngle), y2 - headLen * Math.sin(angle + headAngle));
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ==================== PLAYERS ====================
+let playerIdCounter = 100;
+
+function createPlayer(num, name, team, xNorm, yNorm, isBench) {
+  return { id: playerIdCounter++, num, name: name||'', team, x: xNorm, y: yNorm, isBench: !!isBench };
+}
+
+function getPlayerColor(team) {
+  if (team === 'home') return { fill: '#3a7bd5', stroke: '#1a4a99', text: '#fff' };
+  if (team === 'away') return { fill: '#d53a3a', stroke: '#992020', text: '#fff' };
+  return { fill: '#888', stroke: '#555', text: '#fff' };
+}
+
+function renderPlayers() {
+  // Remove old tokens
+  document.querySelectorAll('.player-token').forEach(e => e.remove());
+
+  const wrap = document.getElementById('field-wrap');
+  const canvas = document.getElementById('draw-canvas');
+  const cw = canvas.width || wrap.offsetWidth;
+  const ch = canvas.height || wrap.offsetHeight;
+
+  players.filter(p => !p.isBench && (showAwayTeam || p.team !== 'away')).forEach(p => {
+    const { x: px, y: py } = playerToScreen(p, cw, ch);
+    const el = createPlayerElement(p, px, py);
+    wrap.appendChild(el);
+  });
+
+  renderBench();
+}
+
+function createPlayerElement(p, px, py, isBenchSlot) {
+  const col = getPlayerColor(p.team);
+  const r = 22;
+  const div = document.createElement('div');
+  div.className = 'player-token';
+  div.dataset.id = p.id;
+  if (isBenchSlot) {
+    div.style.position = 'relative';
+    div.style.transform = 'none';
+    div.style.display = 'inline-block';
+  } else {
+    div.style.left = px + 'px';
+    div.style.top = py + 'px';
+  }
+
+  const label = p.name ? `<text x="0" y="${r+14}" text-anchor="middle" font-size="10" fill="${fieldGreen?'#fff':'#222'}" font-weight="600">${p.name}</text>` : '';
+
+  div.innerHTML = `<svg width="${r*2}" height="${r*2+18}" viewBox="${-r} ${-r} ${r*2} ${r*2+18}">
+    <circle cx="0" cy="0" r="${r}" fill="${col.fill}" stroke="${col.stroke}" stroke-width="2"/>
+    <text x="0" y="5" text-anchor="middle" font-size="13" fill="${col.text}" font-weight="700">${p.num}</text>
+    ${label}
+  </svg>`;
+
+  if (!isBenchSlot) {
+    attachPlayerEvents(div, p);
+  } else {
+    attachBenchEvents(div, p);
+  }
+  return div;
+}
+
+function attachPlayerEvents(div, p) {
+  div.addEventListener('mousedown', e => {
+    if (currentTool !== 'select') return;
+    e.stopPropagation();
+    saveToHistory();
+    const canvas = document.getElementById('draw-canvas');
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const { x: sx, y: sy } = playerToScreen(p, canvas.width, canvas.height);
+    draggingPlayer = p;
+    dragOffX = mx - sx;
+    dragOffY = my - sy;
+    selectedPlayer = p.id;
+    renderPlayers();
+  });
+
+  div.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    openNamePopup(p, e.clientX, e.clientY);
+  });
+}
+
+function attachBenchEvents(div, p) {
+  div.style.cursor = 'grab';
+  div.addEventListener('mousedown', e => {
+    e.stopPropagation();
+    p.isBench = false;
+    p.x = 0.5;
+    p.y = 0.5;
+    players = players.filter(pl => pl.id !== p.id);
+    players.push(p);
+    draggingPlayer = p;
+    dragOffX = 0;
+    dragOffY = 0;
+    renderPlayers();
+    renderBench();
+  });
+  div.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    openNamePopup(p, e.clientX, e.clientY);
+  });
+}
+
+// ==================== BENCH ====================
+function renderBench() {
+  const slots = document.getElementById('bench-slots');
+  slots.innerHTML = '';
+  players.filter(p => p.isBench).forEach(p => {
+    const el = createPlayerElement(p, 0, 0, true);
+    slots.appendChild(el);
+  });
+}
+
+function toggleBench() {
+  benchVisible = !benchVisible;
+  document.getElementById('bench-area').classList.toggle('visible', benchVisible);
+  document.getElementById('btn-bench').classList.toggle('active', benchVisible);
+}
+
+function initBench() {
+  // Create 7 bench players (home team)
+  const benchNums = [12,13,14,15,16,17,18];
+  benchNums.forEach(n => {
+    players.push(createPlayer(n, '', 'home', 0.5, 0.5, true));
+  });
+}
+
+// ==================== TOOL SELECTION ====================
+function setTool(tool) {
+  currentTool = tool;
+  ['select','arrow','free','erase'].forEach(t => document.getElementById('tool-'+t).classList.remove('active'));
+  document.getElementById('tool-' + tool).classList.add('active');
+  const canvas = document.getElementById('draw-canvas');
+  if (tool === 'select') {
+    canvas.classList.remove('drawing-active');
+  } else {
+    canvas.classList.add('drawing-active');
+  }
+}
+
+document.getElementById('tool-select').onclick = () => setTool('select');
+document.getElementById('tool-arrow').onclick = () => setTool('arrow');
+document.getElementById('tool-free').onclick = () => setTool('free');
+document.getElementById('tool-erase').onclick = () => setTool('erase');
+
+// ==================== AWAY TEAM TOGGLE ====================
+function toggleAwayTeam() {
+  showAwayTeam = !showAwayTeam;
+  const btn = document.getElementById('btn-away-toggle');
+  btn.textContent = showAwayTeam ? '敵を隠す' : '敵を表示';
+  btn.classList.toggle('active', !showAwayTeam);
+  renderPlayers();
+}
+
+// ==================== FIELD COLOR ====================
+function toggleFieldColor() {
+  fieldGreen = !fieldGreen;
+  const btn = document.getElementById('btn-color-toggle');
+  btn.textContent = fieldGreen ? '白フィールド' : '緑フィールド';
+  btn.classList.toggle('active', fieldGreen);
+  renderField();
+  renderPlayers();
+}
+
+// ==================== FORMATIONS ====================
+// Home: x ≤ 0.48 (left half)  Away: x ≥ 0.52 (right half)
+const FORMATIONS = {
+  '4-4-2': {
+    home: [
+      {num:1,  x:0.05, y:0.50},
+      {num:2,  x:0.18, y:0.18},{num:3,  x:0.18, y:0.38},{num:4,  x:0.18, y:0.62},{num:5,  x:0.18, y:0.82},
+      {num:6,  x:0.33, y:0.18},{num:7,  x:0.33, y:0.38},{num:8,  x:0.33, y:0.62},{num:9,  x:0.33, y:0.82},
+      {num:10, x:0.45, y:0.38},{num:11, x:0.45, y:0.62},
+    ],
+    away: [
+      {num:1,  x:0.95, y:0.50},
+      {num:2,  x:0.82, y:0.18},{num:3,  x:0.82, y:0.38},{num:4,  x:0.82, y:0.62},{num:5,  x:0.82, y:0.82},
+      {num:6,  x:0.67, y:0.18},{num:7,  x:0.67, y:0.38},{num:8,  x:0.67, y:0.62},{num:9,  x:0.67, y:0.82},
+      {num:10, x:0.55, y:0.38},{num:11, x:0.55, y:0.62},
+    ]
+  },
+  '4-3-3': {
+    home: [
+      {num:1,  x:0.05, y:0.50},
+      {num:2,  x:0.18, y:0.18},{num:3,  x:0.18, y:0.38},{num:4,  x:0.18, y:0.62},{num:5,  x:0.18, y:0.82},
+      {num:6,  x:0.32, y:0.28},{num:7,  x:0.32, y:0.50},{num:8,  x:0.32, y:0.72},
+      {num:9,  x:0.45, y:0.18},{num:10, x:0.45, y:0.50},{num:11, x:0.45, y:0.82},
+    ],
+    away: [
+      {num:1,  x:0.95, y:0.50},
+      {num:2,  x:0.82, y:0.18},{num:3,  x:0.82, y:0.38},{num:4,  x:0.82, y:0.62},{num:5,  x:0.82, y:0.82},
+      {num:6,  x:0.68, y:0.28},{num:7,  x:0.68, y:0.50},{num:8,  x:0.68, y:0.72},
+      {num:9,  x:0.55, y:0.18},{num:10, x:0.55, y:0.50},{num:11, x:0.55, y:0.82},
+    ]
+  },
+  '3-5-2': {
+    home: [
+      {num:1,  x:0.05, y:0.50},
+      {num:2,  x:0.18, y:0.25},{num:3,  x:0.18, y:0.50},{num:4,  x:0.18, y:0.75},
+      {num:5,  x:0.32, y:0.10},{num:6,  x:0.32, y:0.30},{num:7,  x:0.32, y:0.50},{num:8,  x:0.32, y:0.70},{num:9,  x:0.32, y:0.90},
+      {num:10, x:0.45, y:0.38},{num:11, x:0.45, y:0.62},
+    ],
+    away: [
+      {num:1,  x:0.95, y:0.50},
+      {num:2,  x:0.82, y:0.25},{num:3,  x:0.82, y:0.50},{num:4,  x:0.82, y:0.75},
+      {num:5,  x:0.68, y:0.10},{num:6,  x:0.68, y:0.30},{num:7,  x:0.68, y:0.50},{num:8,  x:0.68, y:0.70},{num:9,  x:0.68, y:0.90},
+      {num:10, x:0.55, y:0.38},{num:11, x:0.55, y:0.62},
+    ]
+  },
+  '4-2-3-1': {
+    home: [
+      {num:1,  x:0.05, y:0.50},
+      {num:2,  x:0.18, y:0.18},{num:3,  x:0.18, y:0.38},{num:4,  x:0.18, y:0.62},{num:5,  x:0.18, y:0.82},
+      {num:6,  x:0.30, y:0.38},{num:7,  x:0.30, y:0.62},
+      {num:8,  x:0.40, y:0.18},{num:9,  x:0.40, y:0.50},{num:10, x:0.40, y:0.82},
+      {num:11, x:0.48, y:0.50},
+    ],
+    away: [
+      {num:1,  x:0.95, y:0.50},
+      {num:2,  x:0.82, y:0.18},{num:3,  x:0.82, y:0.38},{num:4,  x:0.82, y:0.62},{num:5,  x:0.82, y:0.82},
+      {num:6,  x:0.70, y:0.38},{num:7,  x:0.70, y:0.62},
+      {num:8,  x:0.60, y:0.18},{num:9,  x:0.60, y:0.50},{num:10, x:0.60, y:0.82},
+      {num:11, x:0.52, y:0.50},
+    ]
+  },
+  '3-4-3': {
+    home: [
+      {num:1,  x:0.05, y:0.50},
+      {num:2,  x:0.18, y:0.25},{num:3,  x:0.18, y:0.50},{num:4,  x:0.18, y:0.75},
+      {num:5,  x:0.32, y:0.18},{num:6,  x:0.32, y:0.40},{num:7,  x:0.32, y:0.60},{num:8,  x:0.32, y:0.82},
+      {num:9,  x:0.45, y:0.18},{num:10, x:0.45, y:0.50},{num:11, x:0.45, y:0.82},
+    ],
+    away: [
+      {num:1,  x:0.95, y:0.50},
+      {num:2,  x:0.82, y:0.25},{num:3,  x:0.82, y:0.50},{num:4,  x:0.82, y:0.75},
+      {num:5,  x:0.68, y:0.18},{num:6,  x:0.68, y:0.40},{num:7,  x:0.68, y:0.60},{num:8,  x:0.68, y:0.82},
+      {num:9,  x:0.55, y:0.18},{num:10, x:0.55, y:0.50},{num:11, x:0.55, y:0.82},
+    ]
+  }
+};
+
+function applyFormation(name) {
+  const f = FORMATIONS[name];
+  if (!f) return;
+  const bench = players.filter(p => p.isBench);
+  players = [];
+  f.home.forEach(p => players.push(createPlayer(p.num, '', 'home', p.x, p.y)));
+  f.away.forEach(p => players.push(createPlayer(p.num, '', 'away', p.x, p.y)));
+  bench.forEach(p => players.push(p));
+  positionHistory = [];
+  updateUndoButtons();
+  renderPlayers();
+}
+
+// ==================== UNDO ====================
+function snapshotPositions() {
+  return players.filter(p => !p.isBench).map(p => ({ id: p.id, x: p.x, y: p.y }));
+}
+
+function saveToHistory() {
+  positionHistory.push(snapshotPositions());
+  if (positionHistory.length > 50) positionHistory.shift();
+  updateUndoButtons();
+}
+
+function applySnapshot(snap) {
+  snap.forEach(s => {
+    const p = players.find(p => p.id === s.id);
+    if (p) { p.x = s.x; p.y = s.y; }
+  });
+  renderPlayers();
+}
+
+function undoLast() {
+  if (positionHistory.length === 0) return;
+  applySnapshot(positionHistory.pop());
+  updateUndoButtons();
+}
+
+function undoAll() {
+  if (positionHistory.length === 0) return;
+  const snap = positionHistory[0];
+  positionHistory = [];
+  applySnapshot(snap);
+  updateUndoButtons();
+}
+
+function updateUndoButtons() {
+  const has = positionHistory.length > 0;
+  document.getElementById('btn-undo').disabled = !has;
+  document.getElementById('btn-undo-all').disabled = !has;
+}
+
+// ==================== NAME POPUP ====================
+function openNamePopup(p, cx, cy) {
+  editingPlayerId = p.id;
+  document.getElementById('popup-number').value = p.num;
+  document.getElementById('popup-name').value = p.name;
+  const popup = document.getElementById('name-popup');
+  popup.style.left = Math.min(cx, window.innerWidth - 200) + 'px';
+  popup.style.top = Math.min(cy, window.innerHeight - 160) + 'px';
+  popup.classList.add('visible');
+  document.getElementById('popup-name').focus();
+}
+
+function closeNamePopup() {
+  document.getElementById('name-popup').classList.remove('visible');
+  editingPlayerId = null;
+}
+
+function applyNameEdit() {
+  const p = players.find(p => p.id === editingPlayerId);
+  if (p) {
+    p.num = parseInt(document.getElementById('popup-number').value) || p.num;
+    p.name = document.getElementById('popup-name').value.trim();
+  }
+  closeNamePopup();
+  renderPlayers();
+}
+
+document.getElementById('popup-name').addEventListener('keydown', e => { if (e.key === 'Enter') applyNameEdit(); if (e.key === 'Escape') closeNamePopup(); });
+
+// ==================== SAVE/LOAD FORMATIONS ====================
+function getStoredFormations() {
+  try { return JSON.parse(localStorage.getItem('soccer_formations') || '[]'); } catch { return []; }
+}
+
+function storeFormations(list) {
+  localStorage.setItem('soccer_formations', JSON.stringify(list));
+}
+
+function showSavePopup() {
+  document.getElementById('save-name-input').value = '';
+  document.getElementById('save-popup').classList.add('visible');
+  document.getElementById('save-name-input').focus();
+}
+
+function closeSavePopup() {
+  document.getElementById('save-popup').classList.remove('visible');
+}
+
+function saveFormation() {
+  const name = document.getElementById('save-name-input').value.trim();
+  if (!name) { alert('名前を入力してください'); return; }
+  const list = getStoredFormations();
+  const data = {
+    id: Date.now(),
+    name,
+    players: players.map(p => ({...p})),
+    drawings: drawings.map(d => ({...d, points: d.points.map(pt => ({...pt}))}))
+  };
+  list.push(data);
+  storeFormations(list);
+  closeSavePopup();
+  renderFormationList();
+}
+
+document.getElementById('save-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveFormation(); if (e.key === 'Escape') closeSavePopup(); });
+
+function loadFormation(id) {
+  const list = getStoredFormations();
+  const data = list.find(f => f.id === id);
+  if (!data) return;
+  players = data.players.map(p => ({...p}));
+  drawings = data.drawings.map(d => ({...d, points: d.points.map(pt => ({...pt}))}));
+  renderPlayers();
+  redrawCanvas();
+}
+
+function deleteFormation(id) {
+  if (!confirm('削除しますか？')) return;
+  const list = getStoredFormations().filter(f => f.id !== id);
+  storeFormations(list);
+  renderFormationList();
+}
+
+function renderFormationList() {
+  const list = getStoredFormations();
+  const el = document.getElementById('formation-list');
+  if (list.length === 0) {
+    el.innerHTML = '<div style="color:#666;font-size:12px">保存済みフォーメーションはありません</div>';
+    return;
+  }
+  el.innerHTML = list.map(f => `
+    <div class="formation-entry">
+      <span>${f.name}</span>
+      <button class="btn-load-f" onclick="loadFormation(${f.id})">読込</button>
+      <button class="btn-del-f" onclick="deleteFormation(${f.id})">削除</button>
+    </div>
+  `).join('');
+}
+
+function toggleFormationPanel() {
+  formationPanelVisible = !formationPanelVisible;
+  document.getElementById('formation-panel').classList.toggle('visible', formationPanelVisible);
+  if (formationPanelVisible) renderFormationList();
+}
+
+// ==================== CANVAS EVENTS ====================
+function setupCanvasEvents() {
+  const canvas = document.getElementById('draw-canvas');
+
+  canvas.addEventListener('mousedown', e => {
+    if (currentTool === 'select') return;
+    const pt = canvasPoint(e);
+    if (currentTool === 'free') {
+      isDrawing = true;
+      currentPath = { type: 'free', points: [pt], color: '#ff4444' };
+    } else if (currentTool === 'arrow') {
+      isDrawing = true;
+      arrowStart = pt;
+      currentPath = { type: 'arrow', points: [pt, pt], color: '#ff4444' };
+    } else if (currentTool === 'erase') {
+      eraseNear(pt);
+    }
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    if (!isDrawing) return;
+    const pt = canvasPoint(e);
+    if (currentTool === 'free') {
+      currentPath.points.push(pt);
+      redrawCanvas();
+    } else if (currentTool === 'arrow') {
+      currentPath.points[1] = pt;
+      redrawCanvas();
+    }
+  });
+
+  canvas.addEventListener('mouseup', e => {
+    if (!isDrawing) return;
+    isDrawing = false;
+    if (currentPath) {
+      if (currentPath.type === 'free' && currentPath.points.length > 2) drawings.push(currentPath);
+      if (currentPath.type === 'arrow' && dist(currentPath.points[0], currentPath.points[1]) > 0.02) drawings.push(currentPath);
+      currentPath = null;
+      redrawCanvas();
+    }
+  });
+
+  // Touch support
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; canvas.dispatchEvent(new MouseEvent('mousedown', {clientX: t.clientX, clientY: t.clientY})); });
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); const t = e.touches[0]; canvas.dispatchEvent(new MouseEvent('mousemove', {clientX: t.clientX, clientY: t.clientY})); });
+  canvas.addEventListener('touchend', e => { e.preventDefault(); canvas.dispatchEvent(new MouseEvent('mouseup', {})); });
+}
+
+// Returns normalized (0-1) coords for drawing storage
+function canvasPoint(e) {
+  const canvas = document.getElementById('draw-canvas');
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) / rect.width,
+    y: (e.clientY - rect.top) / rect.height
+  };
+}
+
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function eraseNear(pt) {
+  const threshold = 0.03;
+  drawings = drawings.filter(d => {
+    if (d.type === 'free') return !d.points.some(p => dist(p, pt) < threshold);
+    if (d.type === 'arrow') return dist(d.points[0], pt) > threshold && dist(d.points[1], pt) > threshold;
+    return true;
+  });
+  redrawCanvas();
+}
+
+// ==================== DRAG PLAYERS ====================
+function setupPlayerDrag() {
+  document.addEventListener('mousemove', e => {
+    if (!draggingPlayer) return;
+    const canvas = document.getElementById('draw-canvas');
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const pos = screenToPlayer(mx - dragOffX, my - dragOffY, canvas.width, canvas.height);
+    draggingPlayer.x = Math.max(0, Math.min(1, pos.x));
+    draggingPlayer.y = Math.max(0, Math.min(1, pos.y));
+    renderPlayers();
+  });
+
+  document.addEventListener('mouseup', () => { draggingPlayer = null; });
+}
+
+// ==================== CLEAR ====================
+function clearAll() {
+  if (!confirm('全て消去しますか？')) return;
+  drawings = [];
+  players = [];
+  positionHistory = [];
+  initBench();
+  updateUndoButtons();
+  renderPlayers();
+  redrawCanvas();
+}
+
+// ==================== PNG EXPORT ====================
+function exportPNG() {
+  const wrap = document.getElementById('field-wrap');
+  const svg = document.getElementById('field-svg');
+  const canvas = document.getElementById('draw-canvas');
+
+  // Render to offscreen canvas
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d');
+
+  const svgStr = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob([svgStr], {type:'image/svg+xml'});
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0, out.width, out.height);
+    ctx.drawImage(canvas, 0, 0);
+
+    // Draw players on top
+    document.querySelectorAll('.player-token').forEach(tok => {
+      const rect = tok.getBoundingClientRect();
+      const wrapRect = wrap.getBoundingClientRect();
+      const scaleX = canvas.width / wrapRect.width;
+      const scaleY = canvas.height / wrapRect.height;
+      const svgEl = tok.querySelector('svg');
+      const svgStr2 = new XMLSerializer().serializeToString(svgEl);
+      const blob2 = new Blob([svgStr2], {type:'image/svg+xml'});
+      const url2 = URL.createObjectURL(blob2);
+      const img2 = new Image();
+      img2.onload = () => {
+        const x = (rect.left - wrapRect.left) * scaleX;
+        const y = (rect.top - wrapRect.top) * scaleY;
+        ctx.drawImage(img2, x, y, rect.width * scaleX, rect.height * scaleY);
+        URL.revokeObjectURL(url2);
+      };
+      img2.src = url2;
+    });
+
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.download = 'tactics.png';
+      a.href = out.toDataURL('image/png');
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 200);
+  };
+  img.src = url;
+}
+
+// ==================== RESIZE ====================
+function onResize() {
+  renderField();
+  initCanvas();
+  renderPlayers();
+  redrawCanvas();
+}
+
+// ==================== INIT ====================
+function init() {
+  renderField();
+  initCanvas();
+  setupCanvasEvents();
+  setupPlayerDrag();
+  initBench();
+  applyFormation('4-4-2');
+  updateUndoButtons();
+  window.addEventListener('resize', onResize);
+
+  // Click outside popups to close
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#name-popup') && !e.target.closest('.player-token')) closeNamePopup();
+    if (!e.target.closest('#save-popup') && !e.target.closest('.btn-save-main')) closeSavePopup();
+  });
+}
+
+init();
+</script>
+</body>
+</html>
