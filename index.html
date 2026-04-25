@@ -57,42 +57,60 @@
   #bench-area h3 { font-size: 13px; color: #fc8; margin-bottom: 8px; }
   #bench-slots { display: flex; gap: 12px; flex-wrap: wrap; }
 
-  /* Formation save/load panel */
-  #formation-panel { width: 100%; max-width: 900px; background: #16213e; border-radius: 10px; padding: 10px 14px; display: none; }
+  /* Modal backdrop */
+  #modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 90; display: none; }
+  #modal-backdrop.visible { display: block; }
+
+  /* Formation panel — fixed modal */
+  #formation-panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 90%; max-width: 480px; max-height: 75vh; overflow-y: auto; background: #1e2a3e; border: 1px solid #2d4a6a; border-radius: 12px; padding: 14px; z-index: 100; display: none; box-shadow: 0 8px 32px rgba(0,0,0,.6); }
   #formation-panel.visible { display: block; }
-  #formation-panel h3 { font-size: 13px; color: #8cf; margin-bottom: 8px; }
-  #formation-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
-  .formation-entry { display: flex; align-items: center; gap: 8px; background: #1e2a3e; padding: 6px 10px; border-radius: 6px; }
+  #formation-panel h3 { font-size: 14px; color: #8cf; margin-bottom: 10px; }
+  #formation-list { display: flex; flex-direction: column; gap: 6px; }
+  .formation-entry { display: flex; align-items: center; gap: 8px; background: #0f172a; padding: 8px 10px; border-radius: 8px; }
   .formation-entry span { flex: 1; font-size: 13px; }
-  .formation-entry button { font-size: 11px; padding: 3px 8px; }
+  .formation-entry button { font-size: 11px; padding: 4px 10px; }
   .btn-load-f { background: #2a4a6a; color: #acf; }
   .btn-del-f { background: #4a2a2a; color: #faa; }
 
-  /* Name edit popup */
-  #name-popup { position: fixed; background: #1e2a3e; border: 1px solid #4a6a9a; border-radius: 8px; padding: 12px; display: none; z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  /* Name edit popup — fixed modal, centered */
+  #name-popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #1e2a3e; border: 1px solid #4a6a9a; border-radius: 12px; padding: 16px; display: none; z-index: 100; box-shadow: 0 8px 32px rgba(0,0,0,.6); width: 240px; }
   #name-popup.visible { display: block; }
-  #name-popup h4 { font-size: 13px; margin-bottom: 8px; color: #8cf; }
-  #name-popup label { font-size: 12px; color: #aaa; display: block; margin-bottom: 2px; }
-  #name-popup input { background: #2a3a4a; border: 1px solid #4a6a8a; color: #eee; padding: 4px 8px; border-radius: 4px; width: 120px; font-size: 13px; margin-bottom: 8px; display: block; }
-  #name-popup .popup-btns { display: flex; gap: 6px; }
-  #name-popup .popup-btns button { font-size: 12px; padding: 4px 10px; }
-  .btn-ok { background: #4a90d9; color: #fff; }
-  .btn-cancel { background: #333; color: #aaa; }
+  #name-popup h4 { font-size: 14px; margin-bottom: 10px; color: #8cf; }
+  #name-popup label { font-size: 12px; color: #aaa; display: block; margin-bottom: 3px; }
+  #name-popup input { background: #0f172a; border: 1px solid #4a6a8a; color: #eee; padding: 7px 10px; border-radius: 6px; width: 100%; font-size: 15px; margin-bottom: 10px; display: block; }
+  #name-popup .popup-btns { display: flex; gap: 8px; }
+  #name-popup .popup-btns button { flex: 1; padding: 8px; font-size: 13px; }
+  .btn-ok { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+  .btn-cancel { background: #1e293b; color: #94a3b8; }
 
-  /* Formation save popup */
-  #save-popup { position: fixed; background: #1e2a3e; border: 1px solid #4a6a9a; border-radius: 8px; padding: 12px; display: none; z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,.5); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+  /* Save popup — fixed modal, centered */
+  #save-popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #1e2a3e; border: 1px solid #4a6a9a; border-radius: 12px; padding: 16px; display: none; z-index: 100; box-shadow: 0 8px 32px rgba(0,0,0,.6); width: 260px; }
   #save-popup.visible { display: block; }
-  #save-popup h4 { font-size: 13px; margin-bottom: 8px; color: #8cf; }
-  #save-popup input { background: #2a3a4a; border: 1px solid #4a6a8a; color: #eee; padding: 4px 8px; border-radius: 4px; width: 200px; font-size: 13px; margin-bottom: 8px; display: block; }
-  #save-popup .popup-btns { display: flex; gap: 6px; }
+  #save-popup h4 { font-size: 14px; margin-bottom: 10px; color: #8cf; }
+  #save-popup input { background: #0f172a; border: 1px solid #4a6a8a; color: #eee; padding: 7px 10px; border-radius: 6px; width: 100%; font-size: 15px; margin-bottom: 10px; display: block; }
+  #save-popup .popup-btns { display: flex; gap: 8px; }
+  #save-popup .popup-btns button { flex: 1; padding: 8px; font-size: 13px; }
 </style>
 </head>
 <body>
 <div id="app">
 
-  <!-- Toolbar -->
+  <!-- Field (最上部) -->
+  <div id="field-container">
+    <div id="field-wrap">
+      <svg id="field-svg" viewBox="0 0 680 480" xmlns="http://www.w3.org/2000/svg"></svg>
+      <canvas id="draw-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Bench area (ボタン押下時のみ表示) -->
+  <div id="bench-area">
+    <h3>ベンチ（控え選手）</h3>
+    <div id="bench-slots"></div>
+  </div>
+
+  <!-- Toolbar (最下部) -->
   <div class="toolbar">
-    <!-- Row 1: 描画ツール + フォーメーション -->
     <div class="tb-row">
       <div class="tb-group">
         <span class="tb-label">描画ツール</span>
@@ -115,7 +133,6 @@
         </div>
       </div>
     </div>
-    <!-- Row 2: 表示設定 + 操作 -->
     <div class="tb-row">
       <div class="tb-group">
         <span class="tb-label">表示</span>
@@ -146,31 +163,21 @@
     </div>
   </div>
 
-  <!-- Field -->
-  <div id="field-container">
-    <div id="field-wrap">
-      <svg id="field-svg" viewBox="0 0 680 480" xmlns="http://www.w3.org/2000/svg">
-        <!-- Field will be rendered by JS -->
-      </svg>
-      <canvas id="draw-canvas"></canvas>
-    </div>
-  </div>
-
-  <!-- Bench area -->
-  <div id="bench-area">
-    <h3>ベンチ（控え選手）</h3>
-    <div id="bench-slots"></div>
-  </div>
-
-  <!-- Formation panel -->
-  <div id="formation-panel">
-    <h3>保存済みフォーメーション</h3>
-    <div id="formation-list"></div>
-  </div>
-
 </div>
 
-<!-- Name edit popup -->
+<!-- モーダル共通バックドロップ -->
+<div id="modal-backdrop" onclick="closeAllModals()"></div>
+
+<!-- フォーメーション一覧モーダル -->
+<div id="formation-panel">
+  <h3>保存済みフォーメーション</h3>
+  <div id="formation-list"></div>
+  <div style="margin-top:12px;text-align:right">
+    <button class="btn-cancel" onclick="toggleFormationPanel()">閉じる</button>
+  </div>
+</div>
+
+<!-- 選手情報編集モーダル -->
 <div id="name-popup">
   <h4>選手情報編集</h4>
   <label>番号</label>
@@ -183,7 +190,7 @@
   </div>
 </div>
 
-<!-- Save formation popup -->
+<!-- フォーメーション保存モーダル -->
 <div id="save-popup">
   <h4>フォーメーションを保存</h4>
   <input type="text" id="save-name-input" placeholder="名前を入力（例: 攻撃パターンA）">
@@ -474,27 +481,37 @@ function attachPlayerEvents(div, p) {
 
   div.addEventListener('dblclick', e => {
     e.stopPropagation();
-    openNamePopup(p, e.clientX, e.clientY);
+    openNamePopup(p);
   });
+
+  let touchStartPos = null;
+  let lastTapTime = 0;
 
   div.addEventListener('touchstart', e => {
     if (currentTool !== 'select') return;
     e.preventDefault();
     e.stopPropagation();
+    touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     startDrag(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: false });
 
-  // Double-tap to open name popup
-  let lastTapTime = 0;
   div.addEventListener('touchend', e => {
-    if (draggingPlayer) return; // ignore tap-end if we were dragging
-    const now = Date.now();
-    if (now - lastTapTime < 300) {
-      e.preventDefault();
-      const touch = e.changedTouches[0];
-      openNamePopup(p, touch.clientX, touch.clientY);
+    if (!touchStartPos) return;
+    const touch = e.changedTouches[0];
+    const moved = Math.hypot(touch.clientX - touchStartPos.x, touch.clientY - touchStartPos.y);
+    touchStartPos = null;
+
+    // ダブルタップ判定（移動が小さいタップのみ）
+    if (moved < 12) {
+      const now = Date.now();
+      if (now - lastTapTime < 350) {
+        e.preventDefault();
+        openNamePopup(p);
+        lastTapTime = 0;
+        return;
+      }
+      lastTapTime = now;
     }
-    lastTapTime = now;
   });
 }
 
@@ -521,7 +538,7 @@ function attachBenchEvents(div, p) {
     e.stopPropagation();
     startBenchDrag(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: false });
-  div.addEventListener('dblclick', e => { e.stopPropagation(); openNamePopup(p, e.clientX, e.clientY); });
+  div.addEventListener('dblclick', e => { e.stopPropagation(); openNamePopup(p); });
 }
 
 // ==================== BENCH ====================
@@ -715,20 +732,18 @@ function updateUndoButtons() {
 }
 
 // ==================== NAME POPUP ====================
-function openNamePopup(p, cx, cy) {
+function openNamePopup(p) {
   editingPlayerId = p.id;
   document.getElementById('popup-number').value = p.num;
   document.getElementById('popup-name').value = p.name;
-  const popup = document.getElementById('name-popup');
-  popup.style.left = Math.min(cx, window.innerWidth - 200) + 'px';
-  popup.style.top = Math.min(cy, window.innerHeight - 160) + 'px';
-  popup.classList.add('visible');
-  document.getElementById('popup-name').focus();
+  document.getElementById('name-popup').classList.add('visible');
+  showBackdrop();
 }
 
 function closeNamePopup() {
   document.getElementById('name-popup').classList.remove('visible');
   editingPlayerId = null;
+  hideBackdrop();
 }
 
 function applyNameEdit() {
@@ -752,14 +767,27 @@ function storeFormations(list) {
   localStorage.setItem('soccer_formations', JSON.stringify(list));
 }
 
+function showBackdrop() {
+  document.getElementById('modal-backdrop').classList.add('visible');
+}
+function hideBackdrop() {
+  document.getElementById('modal-backdrop').classList.remove('visible');
+}
+function closeAllModals() {
+  closeSavePopup();
+  closeNamePopup();
+  if (formationPanelVisible) toggleFormationPanel();
+}
+
 function showSavePopup() {
   document.getElementById('save-name-input').value = '';
   document.getElementById('save-popup').classList.add('visible');
-  document.getElementById('save-name-input').focus();
+  showBackdrop();
 }
 
 function closeSavePopup() {
   document.getElementById('save-popup').classList.remove('visible');
+  hideBackdrop();
 }
 
 function saveFormation() {
@@ -816,7 +844,8 @@ function renderFormationList() {
 function toggleFormationPanel() {
   formationPanelVisible = !formationPanelVisible;
   document.getElementById('formation-panel').classList.toggle('visible', formationPanelVisible);
-  if (formationPanelVisible) renderFormationList();
+  if (formationPanelVisible) { renderFormationList(); showBackdrop(); }
+  else hideBackdrop();
 }
 
 // ==================== CANVAS EVENTS ====================
@@ -1014,11 +1043,6 @@ function init() {
   updateUndoButtons();
   window.addEventListener('resize', onResize);
 
-  // Click outside popups to close
-  document.addEventListener('click', e => {
-    if (!e.target.closest('#name-popup') && !e.target.closest('.player-token')) closeNamePopup();
-    if (!e.target.closest('#save-popup') && !e.target.closest('.btn-save-main')) closeSavePopup();
-  });
 }
 
 init();
