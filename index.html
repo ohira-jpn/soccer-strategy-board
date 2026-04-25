@@ -450,20 +450,26 @@ function createPlayerElement(p, px, py, isBenchSlot) {
 }
 
 function attachPlayerEvents(div, p) {
-  div.addEventListener('mousedown', e => {
-    if (currentTool !== 'select') return;
-    e.stopPropagation();
+  const startDrag = (clientX, clientY) => {
     saveToHistory();
     const canvas = document.getElementById('draw-canvas');
     const rect = canvas.getBoundingClientRect();
-    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
-    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const mx = (clientX - rect.left) * (canvas.width / rect.width);
+    const my = (clientY - rect.top) * (canvas.height / rect.height);
     const { x: sx, y: sy } = playerToScreen(p, canvas.width, canvas.height);
     draggingPlayer = p;
     dragOffX = mx - sx;
     dragOffY = my - sy;
     selectedPlayer = p.id;
-    renderPlayers();
+    // Mark selected without full DOM recreate
+    document.querySelectorAll('.player-token').forEach(el => el.classList.remove('selected'));
+    div.classList.add('selected');
+  };
+
+  div.addEventListener('mousedown', e => {
+    if (currentTool !== 'select') return;
+    e.stopPropagation();
+    startDrag(e.clientX, e.clientY);
   });
 
   div.addEventListener('dblclick', e => {
@@ -471,28 +477,17 @@ function attachPlayerEvents(div, p) {
     openNamePopup(p, e.clientX, e.clientY);
   });
 
-  // Touch: drag
   div.addEventListener('touchstart', e => {
     if (currentTool !== 'select') return;
     e.preventDefault();
     e.stopPropagation();
-    const touch = e.touches[0];
-    saveToHistory();
-    const canvas = document.getElementById('draw-canvas');
-    const rect = canvas.getBoundingClientRect();
-    const mx = (touch.clientX - rect.left) * (canvas.width / rect.width);
-    const my = (touch.clientY - rect.top) * (canvas.height / rect.height);
-    const { x: sx, y: sy } = playerToScreen(p, canvas.width, canvas.height);
-    draggingPlayer = p;
-    dragOffX = mx - sx;
-    dragOffY = my - sy;
-    selectedPlayer = p.id;
-    renderPlayers();
+    startDrag(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: false });
 
-  // Touch: double-tap to open name popup
+  // Double-tap to open name popup
   let lastTapTime = 0;
   div.addEventListener('touchend', e => {
+    if (draggingPlayer) return; // ignore tap-end if we were dragging
     const now = Date.now();
     if (now - lastTapTime < 300) {
       e.preventDefault();
@@ -895,6 +890,16 @@ function eraseNear(pt) {
 }
 
 // ==================== DRAG PLAYERS ====================
+
+// During drag: update only CSS position of the dragged token (no DOM recreate)
+function updateDraggedTokenCSS() {
+  if (!draggingPlayer) return;
+  const canvas = document.getElementById('draw-canvas');
+  const { x: px, y: py } = playerToScreen(draggingPlayer, canvas.width, canvas.height);
+  const el = document.querySelector(`.player-token[data-id="${draggingPlayer.id}"]`);
+  if (el) { el.style.left = px + 'px'; el.style.top = py + 'px'; }
+}
+
 function movePlayer(clientX, clientY) {
   const canvas = document.getElementById('draw-canvas');
   const rect = canvas.getBoundingClientRect();
@@ -903,7 +908,13 @@ function movePlayer(clientX, clientY) {
   const pos = screenToPlayer(mx - dragOffX, my - dragOffY, canvas.width, canvas.height);
   draggingPlayer.x = Math.max(0, Math.min(1, pos.x));
   draggingPlayer.y = Math.max(0, Math.min(1, pos.y));
-  renderPlayers();
+  updateDraggedTokenCSS(); // CSS only — no DOM recreate during drag
+}
+
+function endDrag() {
+  if (!draggingPlayer) return;
+  draggingPlayer = null;
+  renderPlayers(); // Full re-render only when drag finishes
 }
 
 function setupPlayerDrag() {
@@ -911,14 +922,14 @@ function setupPlayerDrag() {
     if (!draggingPlayer) return;
     movePlayer(e.clientX, e.clientY);
   });
-  document.addEventListener('mouseup', () => { draggingPlayer = null; });
+  document.addEventListener('mouseup', endDrag);
 
   document.addEventListener('touchmove', e => {
     if (!draggingPlayer) return;
     e.preventDefault();
     movePlayer(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: false });
-  document.addEventListener('touchend', () => { draggingPlayer = null; });
+  document.addEventListener('touchend', endDrag);
 }
 
 // ==================== CLEAR ====================
