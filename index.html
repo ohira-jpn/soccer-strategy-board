@@ -220,6 +220,7 @@ let arrowStart = null;
 
 // Drag state
 let draggingPlayer = null;
+let draggingFromBench = false;
 let dragOffX = 0, dragOffY = 0;
 
 // ==================== ORIENTATION ====================
@@ -517,28 +518,73 @@ function attachPlayerEvents(div, p) {
 
 function attachBenchEvents(div, p) {
   div.style.cursor = 'grab';
-  const startBenchDrag = (clientX, clientY) => {
+
+  const startBenchDrag = () => {
     p.isBench = false;
     p.x = 0.5;
     p.y = 0.5;
     players = players.filter(pl => pl.id !== p.id);
     players.push(p);
-    const canvas = document.getElementById('draw-canvas');
-    const rect = canvas.getBoundingClientRect();
-    const { x: sx, y: sy } = playerToScreen(p, canvas.width, canvas.height);
     draggingPlayer = p;
+    draggingFromBench = true;
     dragOffX = 0;
     dragOffY = 0;
     renderPlayers();
     renderBench();
   };
-  div.addEventListener('mousedown', e => { e.stopPropagation(); startBenchDrag(e.clientX, e.clientY); });
+
+  // Mouse: start drag immediately on mousedown
+  div.addEventListener('mousedown', e => {
+    e.stopPropagation();
+    startBenchDrag();
+  });
+
+  // Double-click: open name popup (mouse)
+  div.addEventListener('dblclick', e => { e.stopPropagation(); openNamePopup(p); });
+
+  // Touch: detect drag vs tap vs double-tap
+  let touchStart = null;
+  let lastBenchTapTime = 0;
+  let benchDragStarted = false;
+
   div.addEventListener('touchstart', e => {
     e.preventDefault();
     e.stopPropagation();
-    startBenchDrag(e.touches[0].clientX, e.touches[0].clientY);
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    benchDragStarted = false;
   }, { passive: false });
-  div.addEventListener('dblclick', e => { e.stopPropagation(); openNamePopup(p); });
+
+  div.addEventListener('touchmove', e => {
+    if (!touchStart) return;
+    const dx = e.touches[0].clientX - touchStart.x;
+    const dy = e.touches[0].clientY - touchStart.y;
+    if (!benchDragStarted && Math.hypot(dx, dy) > 10) {
+      benchDragStarted = true;
+      startBenchDrag();
+    }
+  }, { passive: false });
+
+  div.addEventListener('touchend', e => {
+    if (!touchStart) return;
+    const touch = e.changedTouches[0];
+    const moved = Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y);
+    touchStart = null;
+
+    if (benchDragStarted) return; // already dragging, endDrag handles it
+
+    // Tap: check double-tap
+    if (moved < 12) {
+      const now = Date.now();
+      if (now - lastBenchTapTime < 350) {
+        e.preventDefault();
+        openNamePopup(p);
+        lastBenchTapTime = 0;
+        return;
+      }
+      lastBenchTapTime = now;
+      // Single tap: do nothing
+    }
+  });
 }
 
 // ==================== BENCH ====================
@@ -942,8 +988,35 @@ function movePlayer(clientX, clientY) {
 
 function endDrag() {
   if (!draggingPlayer) return;
+  const dropped = draggingPlayer;
+  const wasBench = draggingFromBench;
   draggingPlayer = null;
-  renderPlayers(); // Full re-render only when drag finishes
+  draggingFromBench = false;
+
+  if (wasBench) {
+    // Find nearest field player of same team to swap with
+    const canvas = document.getElementById('draw-canvas');
+    const { x: dx, y: dy } = playerToScreen(dropped, canvas.width, canvas.height);
+    const SWAP_THRESHOLD = 60; // px
+    let best = null, bestDist = Infinity;
+    players.forEach(pl => {
+      if (pl.id === dropped.id || pl.isBench || pl.team !== dropped.team) return;
+      const { x: px, y: py } = playerToScreen(pl, canvas.width, canvas.height);
+      const dist = Math.hypot(dx - px, dy - py);
+      if (dist < SWAP_THRESHOLD && dist < bestDist) { best = pl; bestDist = dist; }
+    });
+    if (best) {
+      // Swap: field player goes to bench, dropped player takes field position
+      dropped.x = best.x;
+      dropped.y = best.y;
+      best.isBench = true;
+      best.x = 0.5;
+      best.y = 0.5;
+    }
+    renderBench();
+  }
+
+  renderPlayers();
 }
 
 function setupPlayerDrag() {
