@@ -470,27 +470,63 @@ function attachPlayerEvents(div, p) {
     e.stopPropagation();
     openNamePopup(p, e.clientX, e.clientY);
   });
+
+  // Touch: drag
+  div.addEventListener('touchstart', e => {
+    if (currentTool !== 'select') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const touch = e.touches[0];
+    saveToHistory();
+    const canvas = document.getElementById('draw-canvas');
+    const rect = canvas.getBoundingClientRect();
+    const mx = (touch.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (touch.clientY - rect.top) * (canvas.height / rect.height);
+    const { x: sx, y: sy } = playerToScreen(p, canvas.width, canvas.height);
+    draggingPlayer = p;
+    dragOffX = mx - sx;
+    dragOffY = my - sy;
+    selectedPlayer = p.id;
+    renderPlayers();
+  }, { passive: false });
+
+  // Touch: double-tap to open name popup
+  let lastTapTime = 0;
+  div.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTapTime < 300) {
+      e.preventDefault();
+      const touch = e.changedTouches[0];
+      openNamePopup(p, touch.clientX, touch.clientY);
+    }
+    lastTapTime = now;
+  });
 }
 
 function attachBenchEvents(div, p) {
   div.style.cursor = 'grab';
-  div.addEventListener('mousedown', e => {
-    e.stopPropagation();
+  const startBenchDrag = (clientX, clientY) => {
     p.isBench = false;
     p.x = 0.5;
     p.y = 0.5;
     players = players.filter(pl => pl.id !== p.id);
     players.push(p);
+    const canvas = document.getElementById('draw-canvas');
+    const rect = canvas.getBoundingClientRect();
+    const { x: sx, y: sy } = playerToScreen(p, canvas.width, canvas.height);
     draggingPlayer = p;
     dragOffX = 0;
     dragOffY = 0;
     renderPlayers();
     renderBench();
-  });
-  div.addEventListener('dblclick', e => {
+  };
+  div.addEventListener('mousedown', e => { e.stopPropagation(); startBenchDrag(e.clientX, e.clientY); });
+  div.addEventListener('touchstart', e => {
+    e.preventDefault();
     e.stopPropagation();
-    openNamePopup(p, e.clientX, e.clientY);
-  });
+    startBenchDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+  div.addEventListener('dblclick', e => { e.stopPropagation(); openNamePopup(p, e.clientX, e.clientY); });
 }
 
 // ==================== BENCH ====================
@@ -859,20 +895,30 @@ function eraseNear(pt) {
 }
 
 // ==================== DRAG PLAYERS ====================
+function movePlayer(clientX, clientY) {
+  const canvas = document.getElementById('draw-canvas');
+  const rect = canvas.getBoundingClientRect();
+  const mx = (clientX - rect.left) * (canvas.width / rect.width);
+  const my = (clientY - rect.top) * (canvas.height / rect.height);
+  const pos = screenToPlayer(mx - dragOffX, my - dragOffY, canvas.width, canvas.height);
+  draggingPlayer.x = Math.max(0, Math.min(1, pos.x));
+  draggingPlayer.y = Math.max(0, Math.min(1, pos.y));
+  renderPlayers();
+}
+
 function setupPlayerDrag() {
   document.addEventListener('mousemove', e => {
     if (!draggingPlayer) return;
-    const canvas = document.getElementById('draw-canvas');
-    const rect = canvas.getBoundingClientRect();
-    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
-    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
-    const pos = screenToPlayer(mx - dragOffX, my - dragOffY, canvas.width, canvas.height);
-    draggingPlayer.x = Math.max(0, Math.min(1, pos.x));
-    draggingPlayer.y = Math.max(0, Math.min(1, pos.y));
-    renderPlayers();
+    movePlayer(e.clientX, e.clientY);
   });
-
   document.addEventListener('mouseup', () => { draggingPlayer = null; });
+
+  document.addEventListener('touchmove', e => {
+    if (!draggingPlayer) return;
+    e.preventDefault();
+    movePlayer(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', () => { draggingPlayer = null; });
 }
 
 // ==================== CLEAR ====================
